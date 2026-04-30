@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Phân Loại Cà Chua Bằng AI</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; background-color: #f4f4f9; }
+        h1 { color: #2c3e50; }
+        #webcam-container { margin: 20px auto; border: 5px solid #34495e; border-radius: 10px; width: 200px; height: 200px; overflow: hidden; }
+        #label-container { font-size: 24px; font-weight: bold; margin-top: 20px; color: #e74c3c; }
+        #action-container { font-size: 20px; color: #27ae60; margin-top: 10px; padding: 10px; border: 2px dashed #27ae60; display: inline-block; }
+        button { padding: 15px 30px; font-size: 18px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.3s; }
+        button:hover { background-color: #2980b9; }
+    </style>
+</head>
+<body>
+
+    <h1>Hệ Thống AI Phân Loại Cà Chua</h1>
+    <p>Đưa quả cà chua vào trước Camera để hệ thống phân loại</p>
+    
+    <button type="button" onclick="init()">Bắt đầu Quét</button>
+    
+    <div id="webcam-container"></div>
+    <div id="label-container">Đang chờ khởi động...</div>
+    <div id="action-container">Hành động của băng chuyền sẽ hiện ở đây</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+    <script type="text/javascript">
+        // Link trỏ đến thư mục chứa 3 file model của bạn (cùng cấp với index.html)
+        const URL = "./";
+
+        let model, webcam, labelContainer, maxPredictions;
+
+        // Hàm 1: Khởi tạo hệ thống (Khởi động AI và Webcam)
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+
+            // Tải mô hình
+            document.getElementById("label-container").innerHTML = "Đang tải mô hình...";
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+
+            // Thiết lập Webcam
+            const flip = true; 
+            webcam = new tmImage.Webcam(200, 200, flip);
+            await webcam.setup(); 
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            // Gắn webcam lên giao diện
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
+            labelContainer = document.getElementById("label-container");
+        }
+
+        // Hàm 2: Vòng lặp liên tục cập nhật khung hình camera
+        async function loop() {
+            webcam.update(); 
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        // Hàm 3: AI Dự đoán và đưa ra quyết định logic
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+            
+            // Tìm ra nhãn có độ chính xác cao nhất
+            let highestProb = 0;
+            let bestClass = "";
+
+            for (let i = 0; i < maxPredictions; i++) {
+                if (prediction[i].probability > highestProb) {
+                    highestProb = prediction[i].probability;
+                    bestClass = prediction[i].className;
+                }
+            }
+
+            // Hiển thị kết quả AI
+            let percent = Math.round(highestProb * 100);
+            labelContainer.innerHTML = "Kết quả: " + bestClass + " (" + percent + "%)";
+
+            // --- PHẦN LOGIC ĐIỀU HƯỚNG (MTC 3.d & 3.c) ---
+            // Chỉ ra quyết định nếu độ tin cậy lớn hơn 80%
+            if (percent > 80) {
+                if (bestClass === "Ca chua tot") {
+                    dieuHuongDongGoi();
+                } else if (bestClass === "Ca chua hong") {
+                    dieuHuongUPhan();
+                }
+            } else {
+                canhBaoAnToan();
+            }
+        }
+
+        // --- CÁC HÀM MÔ PHỎNG HÀNH ĐỘNG CỦA MÁY MÓC ---
+        
+        function dieuHuongDongGoi() {
+            document.getElementById("action-container").innerHTML = "🟢 LỆNH: Mở chốt gạt sang KHO ĐÓNG GÓI";
+            document.getElementById("action-container").style.borderColor = "green";
+            document.getElementById("action-container").style.color = "green";
+        }
+
+        function dieuHuongUPhan() {
+            document.getElementById("action-container").innerHTML = "🔴 LỆNH: Gạt quả này sang KHU Ủ PHÂN";
+            document.getElementById("action-container").style.borderColor = "red";
+            document.getElementById("action-container").style.color = "red";
+        }
+
+        function canhBaoAnToan() {
+            document.getElementById("action-container").innerHTML = "🟡 CẢNH BÁO: Không chắc chắn! Dừng băng chuyền.";
+            document.getElementById("action-container").style.borderColor = "orange";
+            document.getElementById("action-container").style.color = "orange";
+        }
+    </script>
+</body>
+</html>
